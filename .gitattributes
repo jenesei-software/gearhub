@@ -4,7 +4,7 @@
 
 *.sh text eol=lf
 
-# Explicitly binary — never normalize
+# Explicitly binary - never normalize
 *.avif binary
 *.eot binary
 *.gif binary
@@ -20,3 +20,4 @@
 *.woff2 binary
 *.zip binary
 *.gz binary
+*.vsix binary
