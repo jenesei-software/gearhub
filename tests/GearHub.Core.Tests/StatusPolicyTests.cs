@@ -33,4 +33,12 @@ public class StatusPolicyTests
     [Fact]
     public void JustOverWindow_IsLost()
         => Assert.Equal(GearStatus.Lost, _policy.Evaluate(false, false, Now - TimeSpan.FromHours(6) - TimeSpan.FromSeconds(1), Now));
+
+    [Fact]
+    public void DeviceWithinRetention_IsKept()
+        => Assert.False(_policy.ShouldForget(Now - TimeSpan.FromDays(6), Now));
+
+    [Fact]
+    public void DeviceBeyondRetention_IsForgotten()
+        => Assert.True(_policy.ShouldForget(Now - TimeSpan.FromDays(8), Now));
 }

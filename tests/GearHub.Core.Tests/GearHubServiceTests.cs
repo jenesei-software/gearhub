@@ -150,6 +150,126 @@ public class GearHubServiceTests
     }
 
     [Fact]
+    public async Task ForgetsDevicesNotSeenWithinTheRetentionWindow()
+    {
+        var time = new FakeTimeProvider(Start);
+        var store = new MemoryStore();
+        var provider = new FakeProvider
+        {
+            Observations =
+            [
+                new GearObservation
+                {
+                    DeviceId = "xinput:0",
+                    Name = "Xbox gamepad (slot 1)",
+                    Source = "XInput",
+                    Kind = GearKind.Gamepad,
+                    Battery = new BatteryReading { Coarse = CoarseBatteryLevel.Full },
+                },
+            ],
+        };
+
+        var policy = new StatusPolicy { RetentionWindow = TimeSpan.FromDays(7) };
+        var service = new GearHubService([provider], store, new DeviceFilter(), policy, time);
+
+        Assert.Single((await service.ScanAsync()).Devices);
+
+        // A week later the gamepad is still unplugged but still inside the retention window: red, visible.
+        time.Now = Start + TimeSpan.FromDays(6);
+        provider.Observations = [];
+
+        var kept = await service.ScanAsync();
+        Assert.Equal(GearStatus.Lost, Assert.Single(kept.Devices).Status);
+
+        // Past the window it is no longer history worth keeping: the row and the record go away.
+        time.Now = Start + TimeSpan.FromDays(8);
+
+        var forgotten = await service.ScanAsync();
+        Assert.Empty(forgotten.Devices);
+        Assert.Empty(store.GetAll());
+    }
+
+    [Fact]
+    public async Task ForgetsADeviceThatProvidersKeepReportingAsOffline()
+    {
+        var time = new FakeTimeProvider(Start);
+        var store = new MemoryStore();
+        var provider = new FakeProvider
+        {
+            Observations =
+            [
+                new GearObservation
+                {
+                    DeviceId = "hidpp:headset",
+                    Name = "G435 Wireless Gaming Headset",
+                    Source = "Logitech HID++",
+                    Kind = GearKind.Headset,
+                    IsConnected = false,
+                    IsTrusted = true,
+                },
+            ],
+        };
+
+        var policy = new StatusPolicy { RetentionWindow = TimeSpan.FromDays(7) };
+        var service = new GearHubService([provider], store, new DeviceFilter(), policy, time);
+
+        Assert.Single((await service.ScanAsync()).Devices);
+
+        // The dongle keeps reporting its paired headset as absent; after the retention window
+        // the row must disappear even though the provider still mentions the device.
+        time.Now = Start + TimeSpan.FromDays(8);
+
+        Assert.Empty((await service.ScanAsync()).Devices);
+        Assert.Single(store.GetAll());
+
+        // The device reconnects later — it comes back without any extra bookkeeping.
+        provider.Observations =
+        [
+            new GearObservation
+            {
+                DeviceId = "hidpp:headset",
+                Name = "G435 Wireless Gaming Headset",
+                Source = "Logitech HID++",
+                Kind = GearKind.Headset,
+                Battery = new BatteryReading { Percent = 70 },
+            },
+        ];
+
+        var back = await service.ScanAsync();
+        var device = Assert.Single(back.Devices);
+        Assert.Equal(GearStatus.Online, device.Status);
+        Assert.Equal(70, device.Battery.Percent);
+    }
+
+    [Fact]
+    public async Task HidesDevicesWhoseNameHasNoLetters()
+    {
+        var time = new FakeTimeProvider(Start);
+        var provider = new FakeProvider
+        {
+            Observations =
+            [
+                new GearObservation
+                {
+                    DeviceId = "hidpp:broken",
+                    Name = "\u0010",
+                    Source = "Logitech HID++",
+                    Kind = GearKind.Headset,
+                    Battery = new BatteryReading { IsCharging = true },
+                    IsTrusted = true,
+                },
+            ],
+        };
+
+        var service = new GearHubService(
+            [provider], new MemoryStore(), new DeviceFilter(), new StatusPolicy(), time);
+        var snapshot = await service.ScanAsync();
+
+        // A broken vendor string (the G435 dongle used to report 0x10) must not become a card.
+        Assert.Empty(snapshot.Devices);
+    }
+
+    [Fact]
     public async Task HidesIgnoredDevices()
     {
         var time = new FakeTimeProvider(Start);

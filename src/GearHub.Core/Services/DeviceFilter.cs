@@ -49,6 +49,13 @@ public sealed class DeviceFilter
             return true;
         }
 
+        // A "name" made of control characters or punctuation only is a broken vendor string,
+        // not a device: a persisted row like that would show up as an invisible duplicate card.
+        if (!name.Any(char.IsLetterOrDigit))
+        {
+            return true;
+        }
+
         if (JunkPrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
         {
             return true;

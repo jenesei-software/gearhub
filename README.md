@@ -47,8 +47,11 @@ Released under the [MIT License](LICENSE).
   Spanish or Chinese (Simplified); any other language falls back to English. For testing, override it:
   `$env:GEARHUB_LANG = "en"` before launch.
 - **Device states:** 🟢 connected (green), 🟡 recently offline (default < 6 h) or a battery read error
-  (yellow), 🔴 long offline (red).
+  (yellow), 🔴 long offline (red). A device unseen for a week is forgotten, so gear unplugged long
+  ago does not linger in the widget.
 - **History**: "last seen" persists between runs (`%APPDATA%\GearHub\state.json`).
+- **One row per device**: the same headset is shown once even when it appears under different ids
+  (dongle vs Bluetooth, a re-plugged receiver); an online row wins over an offline twin.
 - **Settings (⚙ button)**: display mode "Max" (cards with the device name and percentage) / "Min"
   (two-column tiles with a device glyph and percentage), an "always on top" toggle and screen position
   (four corners or free placement with a remembered position). The settings window behaves like a

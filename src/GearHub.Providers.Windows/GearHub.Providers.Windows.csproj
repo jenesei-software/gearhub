@@ -15,4 +15,8 @@
     <ProjectReference Include="..\GearHub.Core\GearHub.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="GearHub.Core.Tests" />
+  </ItemGroup>
+
 </Project>

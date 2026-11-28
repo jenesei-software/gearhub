@@ -105,6 +105,21 @@ public class DeviceFilterTests
     }
 
     [Fact]
+    public void HidesNameWithoutLettersOrDigits()
+    {
+        var observation = new GearObservation
+        {
+            DeviceId = "hidpp:broken",
+            Name = "\u0010",
+            Source = "Logitech HID++",
+            Kind = GearKind.Headset,
+            IsTrusted = true,
+        };
+
+        Assert.True(_filter.ShouldHide(observation, NoIgnores));
+    }
+
+    [Fact]
     public void HidesLogitechVirtualKeyboard()
     {
         var observation = new GearObservation

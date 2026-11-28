@@ -86,6 +86,13 @@ public sealed class GearHubService
             var previous = records.GetValueOrDefault(observation.DeviceId);
             var lastSeen = observation.IsConnected ? now : previous?.LastSeenUtc ?? now;
 
+            // A provider can keep reporting a device that went offline long ago (a dongle remembers
+            // its paired headset). Keep the record for a future reconnect, but stop painting a card.
+            if (!observation.IsConnected && _policy.ShouldForget(lastSeen, now))
+            {
+                continue;
+            }
+
             // If the device is "asleep" and the battery cannot be read right now — keep the last known value.
             var battery = observation.Battery.IsAvailable
                 ? observation.Battery
@@ -110,10 +117,18 @@ public sealed class GearHubService
         }
 
         // Devices not present in the current observations: take them from history and paint them yellow/red.
-        foreach (var record in records.Values)
+        // Records older than the retention window are forgotten so a device unplugged weeks ago
+        // does not sit in the widget forever.
+        foreach (var record in records.Values.ToList())
         {
             if (observedIds.Contains(record.DeviceId))
             {
+                continue;
+            }
+
+            if (_policy.ShouldForget(record.LastSeenUtc, now))
+            {
+                records.Remove(record.DeviceId);
                 continue;
             }
 
@@ -161,7 +176,7 @@ public sealed class GearHubService
 
         foreach (var device in devices)
         {
-            var key = NormalizeName(device.Name);
+            var key = IdentityKey(device);
             if (!best.TryGetValue(key, out var current) || IsFresher(device, current))
             {
                 best[key] = device;
@@ -172,13 +187,24 @@ public sealed class GearHubService
 
         foreach (var device in devices)
         {
-            if (ReferenceEquals(best[NormalizeName(device.Name)], device))
+            if (ReferenceEquals(best[IdentityKey(device)], device))
             {
                 result.Add(device);
             }
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Grouping key for twins: kind plus the normalized name. Devices whose name is unusable
+    /// (for example, a vendor string with control characters) fall back to the kind, so
+    /// two unnamed entries of the same kind do not both reach the list.
+    /// </summary>
+    private static string IdentityKey(GearDevice device)
+    {
+        var name = NormalizeName(device.Name);
+        return $"{(int)device.Kind}|{(name.Length == 0 ? "?" : name)}";
     }
 
     private static bool IsFresher(GearDevice candidate, GearDevice current)
@@ -193,10 +219,14 @@ public sealed class GearHubService
 
     private static string NormalizeName(string name)
     {
-        var words = name
+        // A vendor string may contain control characters instead of a real name — drop them.
+        var cleaned = new string(name.Where(character => !char.IsControl(character)).ToArray());
+
+        var words = cleaned
             .ToLowerInvariant()
             .Split([' ', '\t', '-', '_', '(', ')'], StringSplitOptions.RemoveEmptyEntries)
-            .Where(word => !NameNoiseWords.Contains(word));
+            .Where(word => !NameNoiseWords.Contains(word))
+            .Where(word => word.Any(char.IsLetterOrDigit));
 
         return string.Join(' ', words);
     }

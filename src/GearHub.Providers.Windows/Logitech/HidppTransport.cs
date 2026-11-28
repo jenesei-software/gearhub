@@ -563,14 +563,25 @@ public sealed class HidppTransport : IDisposable
 
     private static string SafeProductName(HidDevice device)
     {
+        string? reported;
+
         try
         {
-            return device.GetProductName() ?? "Logitech";
+            reported = device.GetProductName();
         }
         catch
         {
-            return "Logitech";
+            reported = null;
         }
+
+        if (LogitechUsbName.IsUsableName(reported))
+        {
+            return reported!.Trim();
+        }
+
+        // Some dongles report a broken HID product string (the G435 receiver: a single control
+        // character). Windows still knows the real name on the sibling USB audio interface.
+        return LogitechUsbName.TryFindProductName(device.DevicePath) ?? reported ?? string.Empty;
     }
 
     private void RaiseMessageRead(byte[] buffer, int count)

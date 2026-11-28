@@ -173,7 +173,7 @@ public sealed class LogitechHidppProvider : IGearProvider, IDisposable
         {
             Transport = transport,
             DeviceIndex = HidppCodec.DeviceIndexDirect,
-            Name = transport.ProductName,
+            Name = CleanName(transport.ProductName),
         });
 
         var probe = ReadBattery(live);
@@ -249,7 +249,7 @@ public sealed class LogitechHidppProvider : IGearProvider, IDisposable
     private static GearObservation? BuildObservation(LiveDevice live)
     {
         // Do not show unnamed devices: "Logitech device 1" tells the user nothing.
-        var name = live.Name ?? KindName(live.Kind);
+        var name = CleanName(live.Name) ?? KindName(live.Kind);
         if (name is null)
         {
             return null;
@@ -343,7 +343,7 @@ public sealed class LogitechHidppProvider : IGearProvider, IDisposable
                 {
                     Transport = transport,
                     DeviceIndex = HeadsetDeviceIndex,
-                    Name = transport.ProductName,
+                    Name = CleanName(transport.ProductName),
                     Kind = GearKind.Headset,
                 });
 
@@ -401,6 +401,21 @@ public sealed class LogitechHidppProvider : IGearProvider, IDisposable
 
         // Dongle frame without charge: mark the device as online, leave the battery untouched.
         return true;
+    }
+
+    /// <summary>
+    /// Strips control characters that some vendor strings contain (the G435 dongle reports a single
+    /// 0x10 byte as its product name). A blank result means "no name" and lets the kind label win.
+    /// </summary>
+    private static string? CleanName(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return null;
+        }
+
+        var cleaned = new string(name.Where(character => !char.IsControl(character)).ToArray()).Trim();
+        return cleaned.Length == 0 ? null : cleaned;
     }
 
     private static string? KindName(GearKind kind) => kind switch
