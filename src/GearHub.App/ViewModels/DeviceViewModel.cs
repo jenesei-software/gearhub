@@ -72,9 +72,15 @@ public sealed partial class DeviceViewModel : ObservableObject
     private static string FormatBatteryText(BatteryReading battery)
     {
         var percent = battery.Percent ?? CoarsePercent(battery.Coarse);
-        var text = percent is { } value ? $"{value}%" : "—";
 
-        return battery is { IsCharging: true, IsAvailable: true } ? $"⚡ {text}" : text;
+        // Charging without a readable percentage: the lightning alone is honest;
+        // an em dash next to it looks like "no data" and adds nothing.
+        if (battery is { IsCharging: true, IsAvailable: true })
+        {
+            return percent is { } charge ? $"⚡ {charge}%" : "⚡";
+        }
+
+        return percent is { } value ? $"{value}%" : "—";
     }
 
     /// <summary>Maps the coarse level to percentages: "full" means 100%.</summary>

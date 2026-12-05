@@ -99,6 +99,49 @@ public class GearHubServiceTests
     }
 
     [Fact]
+    public async Task KeepsLastKnownBatteryWhileCharging()
+    {
+        var time = new FakeTimeProvider(Start);
+        var provider = new FakeProvider
+        {
+            Observations =
+            [
+                new GearObservation
+                {
+                    DeviceId = "hidpp:keyboard",
+                    Name = "MX Keys",
+                    Source = "Logitech HID++",
+                    Kind = GearKind.Keyboard,
+                    Battery = new BatteryReading { Percent = 50 },
+                },
+            ],
+        };
+
+        var service = new GearHubService(
+            [provider], new MemoryStore(), new DeviceFilter(), new StatusPolicy(), time);
+
+        Assert.Equal(50, Assert.Single((await service.ScanAsync()).Devices).Battery.Percent);
+
+        // While charging the keyboard reports the status but no percentage: do not lose the last known level.
+        time.Now = Start + TimeSpan.FromMinutes(1);
+        provider.Observations =
+        [
+            new GearObservation
+            {
+                DeviceId = "hidpp:keyboard",
+                Name = "MX Keys",
+                Source = "Logitech HID++",
+                Kind = GearKind.Keyboard,
+                Battery = new BatteryReading { IsCharging = true },
+            },
+        ];
+
+        var charging = Assert.Single((await service.ScanAsync()).Devices).Battery;
+        Assert.Equal(50, charging.Percent);
+        Assert.True(charging.IsCharging);
+    }
+
+    [Fact]
     public async Task CollapsesTwinsOfTheSameDeviceAcrossConnectionModes()
     {
         var time = new FakeTimeProvider(Start);

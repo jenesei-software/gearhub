@@ -23,4 +23,34 @@ public sealed record BatteryReading
     public bool IsCharging { get; init; }
 
     public bool IsAvailable => Percent is not null || Coarse != CoarseBatteryLevel.Unknown || IsCharging;
+
+    /// <summary>
+    /// Some devices stop reporting the level while charging: the status says "charging" but the
+    /// counter is zero. Keep the last known level instead of replacing it with nothing.
+    /// </summary>
+    public static BatteryReading PreserveKnownLevel(BatteryReading? previous, BatteryReading current)
+    {
+        if (previous is null)
+        {
+            return current;
+        }
+
+        if (!current.IsAvailable)
+        {
+            return previous;
+        }
+
+        if (current.IsCharging
+            && current.Percent is null
+            && current.Coarse == CoarseBatteryLevel.Unknown)
+        {
+            return current with
+            {
+                Percent = previous.Percent,
+                Coarse = previous.Coarse,
+            };
+        }
+
+        return current;
+    }
 }

@@ -2,7 +2,6 @@ using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
-using GearHub.App.Settings;
 using GearHub.App.ViewModels;
 using GearHub.Core.Abstractions;
 using GearHub.Core.Localization;
@@ -41,8 +40,6 @@ public partial class App : Application
             "state.json");
 
         var store = new JsonPresenceStore(statePath);
-        var settings = AppSettingsStore.Load();
-        settings.PropertyChanged += (_, _) => AppSettingsStore.Save(settings);
 
         _providers =
         [
@@ -53,9 +50,9 @@ public partial class App : Application
         ];
 
         var service = new GearHubService(_providers, store, new DeviceFilter(), new StatusPolicy());
-        _viewModel = new MainViewModel(service, settings);
+        _viewModel = new MainViewModel(service);
 
-        var window = new MainWindow(_viewModel, settings);
+        var window = new MainWindow(_viewModel);
         MainWindow = window;
         window.Show();
 

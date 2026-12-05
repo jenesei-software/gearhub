@@ -1,15 +1,11 @@
 # GearHub
 
-A lightweight Windows widget that keeps an eye on your gear: battery level and connection status
+A lightweight Windows tray app that keeps an eye on your gear: battery level and connection status
 for gamepads, keyboards, mice and headsets — regardless of how they are connected.
 
-| Full mode | Compact mode |
-| --- | --- |
-| ![Full mode](docs/demo-max.png) | ![Compact mode](docs/demo-min.png) |
-
-| Settings popover | Tray flyout |
-| --- | --- |
-| ![Settings](docs/demo-settings.png) | ![Tray flyout](docs/demo-tray.png) |
+| Mini card |
+| --- |
+| ![Tray flyout](docs/demo-tray.png) |
 
 ## Support the project
 
@@ -28,11 +24,11 @@ Released under the [MIT License](LICENSE).
 
 - **Xbox gamepads** (XInput): charge level (empty/low/medium/full) and power source (USB / AA batteries / rechargeable battery).
 - **Bluetooth LE devices** with the Battery Service (`GATT 0x180F`): exact percentage.
-- **Logitech Lightspeed headsets (G435)**: over the Lightspeed dongle the widget shows the connection
+- **Logitech Lightspeed headsets (G435)**: over the Lightspeed dongle GearHub shows the connection
   and the charging state (⚡) — Logitech does not broadcast the percentage there (the frames contain
-  counters only — verified by capture). Over Bluetooth the widget shows the **real battery
-  percentage**: Windows receives it from the headset via the Hands-Free profile, and GearHub reads
-  it as a device property (`DEVPKEY_Device_BatteryLevel`).
+  counters only — verified by capture). Over Bluetooth GearHub shows the **real battery percentage**:
+  Windows receives it from the headset via the Hands-Free profile, and GearHub reads it as a device
+  property (`DEVPKEY_Device_BatteryLevel`).
 - **Logitech via HID++**: devices behind Unifying/Bolt receivers are found through the receiver's
   connection notifications (sub_id `0x41`) and an active slot ping scan. The exact percentage and real name
   (`MX Keys`, `MX Master 3S`, …) are read with HID++ 2.0 requests over the receiver's long channel
@@ -48,27 +44,25 @@ Released under the [MIT License](LICENSE).
   `$env:GEARHUB_LANG = "en"` before launch.
 - **Device states:** 🟢 connected (green), 🟡 recently offline (default < 6 h) or a battery read error
   (yellow), 🔴 long offline (red). A device unseen for a week is forgotten, so gear unplugged long
-  ago does not linger in the widget.
+  ago does not linger in the list.
 - **History**: "last seen" persists between runs (`%APPDATA%\GearHub\state.json`).
 - **One row per device**: the same headset is shown once even when it appears under different ids
   (dongle vs Bluetooth, a re-plugged receiver); an online row wins over an offline twin.
-- **Settings (⚙ button)**: display mode "Max" (cards with the device name and percentage) / "Min"
-  (two-column tiles with a device glyph and percentage), an "always on top" toggle and screen position
-  (four corners or free placement with a remembered position). The settings window behaves like a
-  smart popover: it follows the bar and flips to the other side when there is no room.
-  Settings live in `%APPDATA%\GearHub\settings.json`.
-- **Tray icon with three behaviors**: single click — a mini card with battery levels of all devices
-  (tooltip-like: it stays while the cursor is near the icon or over the card and hides as soon as the
-  cursor leaves, appearing above the taskbar); double click — show/hide the bar; right click — the menu.
+- **Charging without a level**: when a device reports only "charging" and no percentage, the card shows
+  just ⚡; the last known percentage is kept when the device cannot report it while charging.
+- **Tray icon**: single click — a mini card with battery levels of all devices (tooltip-like: it stays
+  while the cursor is near the icon or over the card and hides as soon as the cursor leaves); right
+  click — "Refresh" and "Exit".
 - **Noise filtering**: system services, enumerators and virtual HID/BT nodes never reach the list.
-- Minimizes to the tray and stays off the taskbar.
+- Runs in the tray: no floating panel, no window on the taskbar.
 
 ## Installation
 
 1. Open the [Releases](https://github.com/jenesei-software/gearhub/releases) page and download the latest `GearHub-Setup-x.y.z.exe`.
 2. Run it — GearHub installs for the current user only (no administrator rights required) and launches
    right away. The setup offers an autostart option; you can turn it on or off later in
-   Task Manager → Startup apps (or Settings → Apps → Startup).
+   Task Manager → Startup apps (or Settings → Apps → Startup). Without autostart, start GearHub from
+   the Start menu or the desktop icon like any other app.
 3. To remove it later, use the standard Windows way: **Settings → Apps → Installed apps → GearHub → Uninstall**.
 
 The installer is built with [Inno Setup](https://jrsoftware.org/isinfo.php) and published by the
@@ -93,9 +87,13 @@ $env:PATH = "$env:LOCALAPPDATA\Microsoft\dotnet;$env:PATH"
 dotnet build GearHub.slnx -c Debug
 dotnet test GearHub.slnx --no-build
 
-# 3. Run the widget
+# 3. Run the app
 dotnet run --project src/GearHub.App
 ```
+
+`dotnet run` is attached to the terminal and does not return while the tray app is running; use the
+detached start below if you want the terminal back. Exit the running tray app before rebuilding —
+otherwise the build cannot replace the locked `GearHub.exe`.
 
 Or start the built exe as a separate process (it will survive the terminal being closed):
 
@@ -104,16 +102,13 @@ $env:DOTNET_ROOT = "$env:LOCALAPPDATA\Microsoft\dotnet"   # Program Files only h
 Start-Process src\GearHub.App\bin\Debug\net10.0-windows10.0.19041.0\GearHub.exe
 ```
 
-## Using the widget
+## Using GearHub
 
-The bar floats at the bottom center of the screen, devices are listed vertically, and the icon lives
-in the tray. Tray icon: single click — a mini card with battery levels of all devices (tooltip-like:
-visible while the cursor is near the icon or over the card, gone once the cursor leaves; appears above
-the taskbar), double click — show/hide the bar, right click — the menu. Right click a device card —
-"Ignore"; refresh happens automatically every 30 seconds; exit via the tray menu.
-The ⚙ (settings), ↻ (refresh now) and ✕ (minimize to tray) buttons appear on hover: the widget grows
-to give them room. While scanning, the refresh button spins with "Refreshing…", then shows a checkmark
-and "Updated". The bar can be dragged with the mouse — it never leaves the screen and remembers its position.
+GearHub lives in the tray. Single click the icon for the mini card with battery levels of all devices;
+right click for "Refresh" and "Exit". The card behaves like a tooltip: it stays while the cursor is
+near the icon or over the card and disappears once the cursor leaves. Right-click a device in the
+card — "Ignore". Refresh happens automatically every 30 seconds. There is no floating panel and no
+settings window: the tray icon and the card are the whole UI.
 
 ## Logitech diagnostics
 
@@ -124,14 +119,14 @@ dotnet run --project tools/GearHub.HidProbe
 The probe prints all HID++ interfaces, receiver slots (pairing/name/charge) and raw device replies.
 Handy when a device is "invisible": it shows exactly who answered — the receiver, the device, or nobody.
 
-Note: idle Logitech devices go to sleep. The widget detects that via ping and shows "device is asleep".
+Note: idle Logitech devices go to sleep. GearHub detects that via ping and shows "device is asleep".
 That is normal: touch the mouse / press a key — the next refresh (or the ↻ button) picks up the exact charge.
 
 ## Uninstall
 
 Installed via the installer? Use the standard Windows way: **Settings → Apps → Installed apps →
 GearHub → Uninstall**. The uninstaller stops the app, removes its files and unregisters itself.
-Your `%APPDATA%\GearHub` data (history and settings) is kept so a reinstall remembers everything —
+Your `%APPDATA%\GearHub` history is kept so a reinstall remembers everything —
 delete it manually for a clean slate.
 
 Running from source and want to remove everything test-related:
@@ -140,7 +135,7 @@ Running from source and want to remove everything test-related:
 # 1. Stop the app (or use tray menu → Exit)
 Stop-Process -Name GearHub -ErrorAction SilentlyContinue
 
-# 2. Remove widget history and settings
+# 2. Remove history
 Remove-Item "$env:APPDATA\GearHub" -Recurse -Force -ErrorAction SilentlyContinue
 
 # 3. Remove build artifacts
@@ -158,7 +153,7 @@ Remove-Item "$env:LOCALAPPDATA\Microsoft\dotnet" -Recurse -Force
 | --- | --- |
 | `src/GearHub.Core` | Domain model, status policy, noise filter, presence history (no Windows dependencies) |
 | `src/GearHub.Providers.Windows` | Data sources: XInput, Bluetooth LE (GATT), Logitech HID++ |
-| `src/GearHub.App` | WPF UI: the screen bar and the tray icon |
+| `src/GearHub.App` | WPF UI: tray icon and the mini card |
 | `tests/GearHub.Core.Tests` | Unit tests for the status policy and the filter |
 | `tools/GearHub.HidProbe` | Logitech HID++ diagnostic console |
 

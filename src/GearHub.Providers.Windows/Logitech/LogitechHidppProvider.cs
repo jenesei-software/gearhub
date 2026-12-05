@@ -179,7 +179,7 @@ public sealed class LogitechHidppProvider : IGearProvider, IDisposable
         var probe = ReadBattery(live);
         if (probe.Battery.IsAvailable)
         {
-            live.Battery = probe.Battery;
+            live.Battery = BatteryReading.PreserveKnownLevel(live.Battery, probe.Battery);
             live.BatteryDetail = probe.Detail;
         }
 
@@ -213,7 +213,7 @@ public sealed class LogitechHidppProvider : IGearProvider, IDisposable
 
             if (probe.Battery.IsAvailable)
             {
-                live.Battery = probe.Battery;
+                live.Battery = BatteryReading.PreserveKnownLevel(live.Battery, probe.Battery);
                 live.BatteryDetail = probe.Detail;
             }
         }
@@ -353,7 +353,7 @@ public sealed class LogitechHidppProvider : IGearProvider, IDisposable
 
                 if (hasBattery)
                 {
-                    live.Battery = battery;
+                    live.Battery = BatteryReading.PreserveKnownLevel(live.Battery, battery);
                     live.BatteryDetail = detail;
                 }
             }
@@ -503,7 +503,7 @@ public sealed class LogitechHidppProvider : IGearProvider, IDisposable
                 if (battery is not null)
                 {
                     var live = GetOrCreate(transport, deviceIndex);
-                    live.Battery = battery;
+                    live.Battery = BatteryReading.PreserveKnownLevel(live.Battery, battery);
                     live.BatteryDetail = detail;
                     live.Online = true;
                     live.LastEventUtc = DateTimeOffset.UtcNow;
@@ -528,14 +528,14 @@ public sealed class LogitechHidppProvider : IGearProvider, IDisposable
                 if (live.UnifiedBatteryFeature is { } unifiedFeature && subId == unifiedFeature && payload.Length >= 3)
                 {
                     var probe = ParseUnifiedBattery(payload, suffix: Loc.Get("ViaNotification"));
-                    live.Battery = probe.Battery;
+                    live.Battery = BatteryReading.PreserveKnownLevel(live.Battery, probe.Battery);
                     live.BatteryDetail = probe.Detail;
                     live.LastEventUtc = DateTimeOffset.UtcNow;
                 }
                 else if (live.BatteryStatusFeature is { } statusFeature && subId == statusFeature && payload.Length >= 3)
                 {
                     var probe = ParseBatteryStatus(payload, suffix: Loc.Get("ViaNotification"));
-                    live.Battery = probe.Battery;
+                    live.Battery = BatteryReading.PreserveKnownLevel(live.Battery, probe.Battery);
                     live.BatteryDetail = probe.Detail;
                     live.LastEventUtc = DateTimeOffset.UtcNow;
                 }

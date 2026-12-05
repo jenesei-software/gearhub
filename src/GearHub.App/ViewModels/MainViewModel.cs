@@ -1,69 +1,35 @@
 using System.Collections.ObjectModel;
-using System.ComponentModel;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
-using GearHub.App.Settings;
 using GearHub.Core.Localization;
 using GearHub.Core.Models;
 using GearHub.Core.Services;
 
 namespace GearHub.App.ViewModels;
 
-/// <summary>GearHub bar state: device list and periodic refresh.</summary>
+/// <summary>GearHub state: device list and periodic refresh for the tray mini card.</summary>
 public sealed partial class MainViewModel : ObservableObject
 {
     private readonly GearHubService _service;
     private readonly DispatcherTimer _timer;
-    private readonly DispatcherTimer _refreshFeedbackTimer;
     private readonly Dictionary<string, DeviceViewModel> _byId = new(StringComparer.Ordinal);
 
-    public MainViewModel(GearHubService service, AppSettings settings, TimeSpan? refreshInterval = null)
+    public MainViewModel(GearHubService service, TimeSpan? refreshInterval = null)
     {
         _service = service;
-        Settings = settings;
-        Settings.PropertyChanged += OnSettingsChanged;
         Devices = [];
 
         _timer = new DispatcherTimer { Interval = refreshInterval ?? TimeSpan.FromSeconds(30) };
         _timer.Tick += async (_, _) => await RefreshAsync();
-
-        _refreshFeedbackTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.5) };
-        _refreshFeedbackTimer.Tick += (_, _) =>
-        {
-            _refreshFeedbackTimer.Stop();
-            RefreshDone = false;
-            RefreshStatusText = string.Empty;
-        };
     }
-
-    public AppSettings Settings { get; }
-
-    /// <summary>Compact mode: device glyph and percentage instead of cards.</summary>
-    public bool IsCompact => Settings.Mode == DisplayMode.Min;
 
     public ObservableCollection<DeviceViewModel> Devices { get; }
-
-    private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(AppSettings.Mode))
-        {
-            OnPropertyChanged(nameof(IsCompact));
-        }
-    }
 
     [ObservableProperty]
     private bool _hasDevices;
 
-    /// <summary>Refresh in progress — the button spins and is disabled.</summary>
     [ObservableProperty]
     private bool _isRefreshing;
-
-    /// <summary>Refresh just finished — show the checkmark and the label.</summary>
-    [ObservableProperty]
-    private bool _refreshDone;
-
-    [ObservableProperty]
-    private string _refreshStatusText = string.Empty;
 
     [ObservableProperty]
     private string _statusLine = Loc.Get("StatusSearching");
@@ -84,8 +50,6 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         IsRefreshing = true;
-        RefreshDone = false;
-        RefreshStatusText = Loc.Get("RefreshBusy");
 
         try
         {
@@ -109,10 +73,6 @@ public sealed partial class MainViewModel : ObservableObject
         finally
         {
             IsRefreshing = false;
-            RefreshDone = true;
-            RefreshStatusText = Loc.Get("RefreshDone");
-            _refreshFeedbackTimer.Stop();
-            _refreshFeedbackTimer.Start();
         }
     }
 

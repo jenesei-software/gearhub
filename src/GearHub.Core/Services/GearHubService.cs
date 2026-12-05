@@ -93,10 +93,8 @@ public sealed class GearHubService
                 continue;
             }
 
-            // If the device is "asleep" and the battery cannot be read right now — keep the last known value.
-            var battery = observation.Battery.IsAvailable
-                ? observation.Battery
-                : previous?.Battery ?? BatteryReading.Unknown;
+            // If the device is "asleep" or charging without a level — keep the last known value.
+            var battery = BatteryReading.PreserveKnownLevel(previous?.Battery, observation.Battery);
 
             records[observation.DeviceId] = new GearPresenceRecord
             {

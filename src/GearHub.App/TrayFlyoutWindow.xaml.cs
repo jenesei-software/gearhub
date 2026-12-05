@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -31,6 +32,7 @@ public partial class TrayFlyoutWindow : Window
     private double _anchorX;
     private double _anchorY;
     private int _leaveTicks;
+    private bool _isClosing;
 
     public TrayFlyoutWindow(MainViewModel viewModel)
     {
@@ -71,14 +73,28 @@ public partial class TrayFlyoutWindow : Window
         }
     }
 
-    private void OnDeactivated(object? sender, EventArgs e) => Close();
-
-    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    private void OnDeactivated(object? sender, EventArgs e)
     {
-        if (e.Key == Key.Escape)
+        // Deactivation can arrive again while the window is already closing
+        // (WmActivate -> Close -> WmActivate); a second Close() throws.
+        if (!_isClosing)
         {
             Close();
         }
+    }
+
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && !_isClosing)
+        {
+            Close();
+        }
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        _isClosing = true;
+        base.OnClosing(e);
     }
 
     /// <summary>Places the card above the icon (and the hidden-icons overflow) without overlapping the taskbar.</summary>
@@ -128,6 +144,11 @@ public partial class TrayFlyoutWindow : Window
     /// <summary>Closes the card when the cursor leaves the icon, the "bridge" to it, and the card itself.</summary>
     private void OnCursorWatchTick(object? sender, EventArgs e)
     {
+        if (_isClosing)
+        {
+            return;
+        }
+
         if (!ScreenHelper.TryGetCursorPosition(out var x, out var y) || !IsCursorInKeepZone(x, y))
         {
             if (++_leaveTicks >= LeaveTicksToClose)
